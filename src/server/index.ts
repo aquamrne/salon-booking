@@ -1,6 +1,8 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { initDB, query, get, getCreated, run } from "./db.js";
-import { findConflicts, describeConflicts, toMinutes, type Busy } from "./scheduling.js";
+import { findConflicts, describeConflicts, overlaps, toMinutes, type Busy } from "./scheduling.js";
+import { dayName, fitsOpeningHours, hoursOn } from "./opening-hours.js";
+import salon from "../salon.json";
 import { requireOwner, login, logout, session, type AuthEnv } from "./auth.js";
 
 type Env = AuthEnv;
@@ -218,6 +220,199 @@ async function staffName(staffId: number): Promise<string> {
   const s = await get<{ name: string }>("SELECT name FROM staff WHERE id = ?", [staffId]);
   return s?.name || "";
 }
+
+// ── Public booking (customers book; no owner password) ─────────────
+// Everything here answers only what a customer needs: the salon's services, the free times on a day,
+// and the booking they just made. No other customer's name, email or phone is ever returned.
+
+const PublicServiceSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  duration: z.number().int(),
+  price: z.number(),
+}).openapi("PublicService");
+
+type PublicService = z.infer<typeof PublicServiceSchema>;
+type Interval = { start: number; end: number };
+type StaffRow = { id: number; name: string };
+
+function minutesToTime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Who works that day, and when each of them is already taken (bookings and blocked time). */
+async function busyIntervalsByStaff(date: string): Promise<{ staff: StaffRow[]; busy: Map<number, Interval[]> }> {
+  const staff = await query<StaffRow>("SELECT id, name FROM staff WHERE active = 1 ORDER BY id ASC");
+  const rows = await query<{ staff_id: number; start_time: string; end_time: string }>(
+    `SELECT staff_id, start_time, end_time FROM appointments
+     WHERE scheduled_date = ? AND status != 'cancelled'
+     UNION ALL
+     SELECT staff_id, start_time, end_time FROM blocked_slots WHERE blocked_date = ?`,
+    [date, date],
+  );
+  const busy = new Map<number, Interval[]>();
+  for (const row of rows) {
+    const start = toMinutes(row.start_time);
+    const end = toMinutes(row.end_time);
+    if (start === null || end === null || end <= start) continue;
+    busy.set(row.staff_id, [...(busy.get(row.staff_id) ?? []), { start, end }]);
+  }
+  return { staff, busy };
+}
+
+/** The first staff member with nothing booked or blocked in [start, end). */
+function freeStaff(staff: StaffRow[], busy: Map<number, Interval[]>, start: number, end: number): StaffRow | undefined {
+  return staff.find((member) =>
+    (busy.get(member.id) ?? []).every((taken) => !overlaps({ start, end }, taken)),
+  );
+}
+
+const bookingInfo = createRoute({
+  method: "get",
+  path: "/api/public/booking-info",
+  request: {
+    query: z.object({
+      date: z.string().optional().openapi({ description: "Day to look at, YYYY-MM-DD. Defaults to today." }),
+      service_id: z.string().optional().openapi({ description: "Service to find free start times for." }),
+    }),
+  },
+  responses: {
+    200: {
+      description: "Services and the free start times for that day",
+      content: { "application/json": { schema: z.object({
+        date: z.string(),
+        hours: z.object({ open: z.string(), close: z.string() }).nullable(),
+        services: z.array(PublicServiceSchema),
+        slots: z.array(z.string()),
+      }) } },
+    },
+  },
+});
+
+app.openapi(bookingInfo, async (c) => {
+  const q = c.req.valid("query");
+  const date = q.date || todayIso();
+  const services = await query<PublicService>(
+    "SELECT id, name, duration, price FROM services WHERE active = 1 ORDER BY price ASC, name ASC",
+  );
+  const hours = hoursOn(salon.opening_hours, date);
+  const service = services.find((s) => s.id === Number(q.service_id));
+
+  const slots: string[] = [];
+  if (hours && service) {
+    const { staff, busy } = await busyIntervalsByStaff(date);
+    for (let start = hours.open; start + service.duration <= hours.close; start += 15) {
+      if (freeStaff(staff, busy, start, start + service.duration)) slots.push(minutesToTime(start));
+    }
+  }
+
+  return c.json({
+    date,
+    hours: hours ? { open: minutesToTime(hours.open), close: minutesToTime(hours.close) } : null,
+    services,
+    slots,
+  }, 200);
+});
+
+const PublicBookingSchema = z.object({
+  identifier: z.string(),
+  service_name: z.string(),
+  scheduled_date: z.string(),
+  start_time: z.string(),
+  end_time: z.string(),
+  total_price: z.number(),
+}).openapi("PublicBooking");
+
+const createPublicBooking = createRoute({
+  method: "post",
+  path: "/api/public/bookings",
+  request: {
+    body: { content: { "application/json": { schema: z.object({
+      service_id: z.number().int(),
+      scheduled_date: z.string(),
+      start_time: z.string(),
+      name: z.string(),
+      email: z.string().optional(),
+      phone: z.string().optional(),
+      notes: z.string().optional(),
+    }) } } },
+  },
+  responses: {
+    201: { description: "Booked", content: { "application/json": { schema: z.object({ appointment: PublicBookingSchema }) } } },
+    400: { description: "Not a time the salon can do", content: { "application/json": { schema: ErrorSchema } } },
+    409: { description: "That time is taken", content: { "application/json": { schema: ErrorSchema } } },
+  },
+});
+
+app.openapi(createPublicBooking, async (c) => {
+  const body = c.req.valid("json");
+  const name = body.name.trim();
+  const email = (body.email || "").trim();
+  const phone = (body.phone || "").trim();
+  if (!name) return c.json({ error: "Please tell us your name" }, 400);
+
+  const service = await get<PublicService>(
+    "SELECT id, name, duration, price FROM services WHERE id = ? AND active = 1",
+    [body.service_id],
+  );
+  if (!service) return c.json({ error: "That service is not available" }, 400);
+  if (!dayName(body.scheduled_date)) return c.json({ error: "Invalid date" }, 400);
+  if (body.scheduled_date < todayIso()) return c.json({ error: "That day has already passed" }, 400);
+
+  const start = toMinutes(body.start_time);
+  if (start === null) return c.json({ error: "Times must be HH:MM" }, 400);
+  const hours = hoursOn(salon.opening_hours, body.scheduled_date);
+  if (!hours) return c.json({ error: "The salon is closed that day" }, 400);
+  if (!fitsOpeningHours(salon.opening_hours, body.scheduled_date, start, service.duration)) {
+    return c.json({
+      error: `The salon is open ${minutesToTime(hours.open)} to ${minutesToTime(hours.close)} that day, and a ${service.name} needs ${service.duration} minutes.`,
+    }, 400);
+  }
+
+  const { staff, busy } = await busyIntervalsByStaff(body.scheduled_date);
+  const member = freeStaff(staff, busy, start, start + service.duration);
+  if (!member) return c.json({ error: "That time is already taken. Choose another time." }, 409);
+
+  const existing = email
+    ? await get<{ id: number }>("SELECT id FROM clients WHERE lower(email) = lower(?)", [email])
+    : phone
+      ? await get<{ id: number }>("SELECT id FROM clients WHERE phone = ?", [phone])
+      : undefined;
+  const clientId = existing?.id ?? (await run(
+    "INSERT INTO clients (name, email, phone) VALUES (?, ?, ?)",
+    [name, email, phone],
+  )).lastInsertRowid;
+
+  const startTime = minutesToTime(start);
+  const endTime = minutesToTime(start + service.duration);
+  const identifier = await nextIdentifier();
+  const created = await run(
+    `INSERT INTO appointments (identifier, client_id, staff_id, scheduled_date, start_time, end_time, total_price, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [identifier, clientId, member.id, body.scheduled_date, startTime, endTime, service.price, body.notes || ""],
+  );
+  await run(
+    "INSERT INTO appointment_services (appointment_id, service_id, price, duration) VALUES (?, ?, ?, ?)",
+    [created.lastInsertRowid, service.id, service.price, service.duration],
+  );
+
+  return c.json({
+    appointment: {
+      identifier,
+      service_name: service.name,
+      scheduled_date: body.scheduled_date,
+      start_time: startTime,
+      end_time: endTime,
+      total_price: service.price,
+    },
+  }, 201);
+});
 
 // ── Stats ──────────────────────────────────────────────────────────
 
