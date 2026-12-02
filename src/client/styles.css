@@ -41,41 +41,41 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Look: Awesome pop. Hot pink, sunny yellow and round shapes for a salon that is as awesome as its people. */
+/* Look: After Hours. Picked because: it makes the salon feel the most unique and aesthetically pleasing. */
 :root {
-  --background: #fff7fc;
-  --foreground: #2b1033;
-  --card: #ffffff;
-  --card-foreground: #2b1033;
-  --popover: #ffffff;
-  --popover-foreground: #2b1033;
-  --primary: #a21caf;
-  --primary-foreground: #ffffff;
-  --secondary: #fde7f6;
-  --secondary-foreground: #5b1a44;
-  --muted: #fbeaf4;
-  --muted-foreground: #6b4e63;
-  --accent: #ffe8a3;
-  --accent-foreground: #4a2a00;
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: #ffffff;
-  --border: #f3d5e6;
-  --input: #efc9e0;
-  --ring: #a21caf;
+  --background: #1b1033;
+  --foreground: #f6edff;
+  --card: #241541;
+  --card-foreground: #f6edff;
+  --popover: #241541;
+  --popover-foreground: #f6edff;
+  --primary: #e9c46a;
+  --primary-foreground: #1b1033;
+  --secondary: #2a1b47;
+  --secondary-foreground: #f6edff;
+  --muted: #261845;
+  --muted-foreground: #bdaed8;
+  --accent: #2a1b47;
+  --accent-foreground: #f6edff;
+  --destructive: #f87171;
+  --destructive-foreground: #2a0b12;
+  --border: #3b2a5c;
+  --input: #4a3a6b;
+  --ring: #e9c46a;
   --radius: 1.25rem;
-  --chart-1: #a21caf;
-  --chart-2: #0ea5e9;
-  --chart-3: #f59e0b;
-  --chart-4: #ec4899;
-  --chart-5: #10b981;
-  --sidebar: #fff0f8;
-  --sidebar-foreground: #2b1033;
-  --sidebar-primary: #a21caf;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #fce0f0;
-  --sidebar-accent-foreground: #5b1a44;
-  --sidebar-border: #f6d6e8;
-  --sidebar-ring: #a21caf;
+  --chart-1: #e9c46a;
+  --chart-2: #b692f6;
+  --chart-3: #7dd3fc;
+  --chart-4: #f4a3c0;
+  --chart-5: #86efac;
+  --sidebar: #150c2a;
+  --sidebar-foreground: #f6edff;
+  --sidebar-primary: #e9c46a;
+  --sidebar-primary-foreground: #1b1033;
+  --sidebar-accent: #2a1b47;
+  --sidebar-accent-foreground: #f6edff;
+  --sidebar-border: #33234f;
+  --sidebar-ring: #e9c46a;
 }
 
 @layer base {
@@ -84,15 +84,15 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: "Nunito", system-ui, -apple-system, sans-serif;
+    font-family: "Work Sans", system-ui, -apple-system, sans-serif;
   }
   h1, h2, h3 {
-    font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
+    font-family: "Fraunces", Georgia, serif;
   }
 }
 
 /* The salon footer (about + hours) is for customers; the owner sees the same on the dashboard. */
 html[data-owner] #salon-info { display: none; }
 
-/* The salon's name, in its red brand colour (6.0:1 on the sidebar and page backgrounds). */
-.salon-name { color: #b91c1c; }
+/* The salon's name, in its red brand colour (6.5:1 on the dark sidebar and page backgrounds). */
+.salon-name { color: #f87171; }
