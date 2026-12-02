@@ -93,3 +93,6 @@
 
 /* The salon footer (about + hours) is for customers; the owner sees the same on the dashboard. */
 html[data-owner] #salon-info { display: none; }
+
+/* The salon's name, in its red brand colour (6.0:1 on the sidebar and page backgrounds). */
+.salon-name { color: #b91c1c; }
