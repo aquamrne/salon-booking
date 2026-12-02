@@ -15,6 +15,7 @@ import { StaffList } from "./components/staff-list";
 import { ServiceList } from "./components/service-list";
 import { ProductList } from "./components/product-list";
 import { ErrorBanner } from "./components/error-banner";
+import { BookingPage } from "./components/booking-page";
 
 type Session = { owner: boolean; password_set: boolean };
 
@@ -25,6 +26,8 @@ export function App() {
   useEffect(() => {
     fetch("/api/session").then((r) => r.json() as Promise<Session>).then(setSession).catch(() => setSession({ owner: false, password_set: true }));
   }, []);
+  // Customers book at /book without signing in: show that page before the owner's sign-in.
+  if (window.location.pathname.replace(/\/+$/, "") === "/book") return <BookingPage />;
   if (!session) return <div className="flex flex-1 items-center justify-center text-muted-foreground">Loading...</div>;
   if (!session.owner) return <OwnerLogin passwordSet={session.password_set} onSignedIn={() => setSession({ ...session, owner: true })} />;
   return <OwnerApp />;
