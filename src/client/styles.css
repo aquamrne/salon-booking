@@ -41,40 +41,41 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Look: Awesome pop. Hot pink, sunny yellow and round shapes for a salon that is as awesome as its people. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.45 0.18 277);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.965 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.965 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --background: #fff7fc;
+  --foreground: #2b1033;
+  --card: #ffffff;
+  --card-foreground: #2b1033;
+  --popover: #ffffff;
+  --popover-foreground: #2b1033;
+  --primary: #a21caf;
+  --primary-foreground: #ffffff;
+  --secondary: #fde7f6;
+  --secondary-foreground: #5b1a44;
+  --muted: #fbeaf4;
+  --muted-foreground: #6b4e63;
+  --accent: #ffe8a3;
+  --accent-foreground: #4a2a00;
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.45 0.18 277);
-  --radius: 0.625rem;
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.45 0.18 277);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.965 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.45 0.18 277);
+  --destructive-foreground: #ffffff;
+  --border: #f3d5e6;
+  --input: #efc9e0;
+  --ring: #a21caf;
+  --radius: 1.25rem;
+  --chart-1: #a21caf;
+  --chart-2: #0ea5e9;
+  --chart-3: #f59e0b;
+  --chart-4: #ec4899;
+  --chart-5: #10b981;
+  --sidebar: #fff0f8;
+  --sidebar-foreground: #2b1033;
+  --sidebar-primary: #a21caf;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fce0f0;
+  --sidebar-accent-foreground: #5b1a44;
+  --sidebar-border: #f6d6e8;
+  --sidebar-ring: #a21caf;
 }
 
 @layer base {
@@ -83,7 +84,10 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-family: "Nunito", system-ui, -apple-system, sans-serif;
+  }
+  h1, h2, h3 {
+    font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
   }
 }
 

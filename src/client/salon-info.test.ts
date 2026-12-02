@@ -10,6 +10,7 @@ test("public pages show the about sentence and opening hours from salon.json, wi
   const info = read("./components/salon-info.tsx");
   assert.match(info, /from "\.\.\/\.\.\/salon\.json"/);
   assert.match(info, /salon\.about/);
+  assert.match(info, /salon\.who/, "the customer sentence from salon.json shows too");
   assert.match(info, /openingHoursText\(salon\.opening_hours\)/);
   assert.doesNotMatch(info, /fetch\(|\/api\//, "salon-info must not call the server");
   // Mounted around the whole app, so every page (and any new customer page) gets it.
@@ -18,5 +19,5 @@ test("public pages show the about sentence and opening hours from salon.json, wi
   assert.match(read("./styles.css"), /html\[data-owner\] #salon-info\s*{\s*display:\s*none/);
   assert.match(read("./app.tsx"), /setAttribute\("data-owner"/);
   const salon = JSON.parse(read("../salon.json"));
-  assert.ok(salon.about.length > 0 && Object.keys(salon.opening_hours).length === 7);
+  assert.ok(salon.about.length > 0 && salon.who.length > 0 && Object.keys(salon.opening_hours).length === 7);
 });
