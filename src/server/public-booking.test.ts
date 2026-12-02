@@ -6,6 +6,7 @@ import { dayName, fitsOpeningHours, hoursOn } from "./opening-hours.ts";
 
 const salon = JSON.parse(readFileSync(new URL("../salon.json", import.meta.url), "utf8")) as {
   opening_hours: Record<string, string>;
+  hair_colours: { name: string; hex: string }[];
 };
 
 // The public booking page: customers book without the owner password, inside the salon's
@@ -75,6 +76,7 @@ test("a booking inside opening hours is created, with a staff member and the ser
   assert.match(booked.body.appointment.identifier, /^APT-\d+$/);
   assert.equal(booked.body.appointment.end_time, "11:30");
   assert.equal(booked.body.appointment.total_price, perm.price);
+  assert.equal(booked.body.appointment.hair_colour, "", "a perm does not ask for a dye");
 
   const row = db.prepare(
     `SELECT a.staff_id, cl.email FROM appointments a JOIN clients cl ON cl.id = a.client_id WHERE a.identifier = ?`,
@@ -110,6 +112,36 @@ test("bookings outside opening hours are refused, including on Sunday", async (t
   assert.equal((await book(nextWeekday(1), "21:00")).status, 400, "would run past closing time");
   assert.equal((await book(nextWeekday(0), "15:00")).status, 400, "Sunday closes at 4:00 PM");
   assert.equal((await book(nextWeekday(0), "08:00")).status, 201, "Sunday opens at 8:00 AM");
+});
+
+test("a dye service needs one of the salon's colours, and the choice is saved", async (t) => {
+  const { guest, db } = await startApp(t);
+  const date = nextWeekday(1);
+  const services = (await guest("GET", `/api/public/booking-info?date=${date}`)).body.services as (Service & { colour_choice: number })[];
+  const bleach = services.find((s) => s.name === "Bleach");
+  const haircut = services.find((s) => s.name === "Haircut");
+  assert.equal(bleach?.colour_choice, 1, "bleach asks for a colour");
+  assert.equal(haircut?.colour_choice, 0, "a haircut does not");
+
+  const book = (patch: object) => guest("POST", "/api/public/bookings", {
+    service_id: bleach!.id, scheduled_date: date, start_time: "10:00",
+    name: "Test Customer I", email: "test.i@example.com", ...patch,
+  });
+
+  const missing = await book({});
+  assert.equal(missing.status, 400);
+  assert.match(missing.body.error, /Choose a hair colour/i);
+
+  const unknown = await book({ hair_colour: "Neon Green" });
+  assert.equal(unknown.status, 400, "only the salon's own dyes are accepted");
+
+  const dye = salon.hair_colours[2].name;
+  const booked = await book({ hair_colour: dye });
+  assert.equal(booked.status, 201);
+  assert.equal(booked.body.appointment.hair_colour, dye);
+  const row = db.prepare("SELECT hair_colour FROM appointments WHERE identifier = ?")
+    .get(booked.body.appointment.identifier) as { hair_colour: string } | undefined;
+  assert.equal(row?.hair_colour, dye);
 });
 
 test("a day in the past is refused", async (t) => {

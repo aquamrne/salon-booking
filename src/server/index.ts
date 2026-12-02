@@ -78,6 +78,7 @@ const ServiceSchema = z.object({
   color: z.string(),
   category: z.string(),
   active: z.number().int(),
+  colour_choice: z.number().int().describe("1 when the customer must choose a hair colour for this service"),
   created_at: z.string(),
 }).openapi("Service");
 
@@ -108,6 +109,7 @@ const AppointmentSchema = z.object({
   end_time: z.string(),
   total_price: z.number(),
   notes: z.string(),
+  hair_colour: z.string().describe("The dye the customer chose, or empty"),
   is_recurring: z.number().int(),
   recurrence_interval: z.string(),
   client_name: z.string().optional(),
@@ -230,6 +232,7 @@ const PublicServiceSchema = z.object({
   name: z.string(),
   duration: z.number().int(),
   price: z.number(),
+  colour_choice: z.number().int().describe("1 when this service needs the customer to pick a hair colour"),
 }).openapi("PublicService");
 
 type PublicService = z.infer<typeof PublicServiceSchema>;
@@ -299,7 +302,7 @@ app.openapi(bookingInfo, async (c) => {
   const q = c.req.valid("query");
   const date = q.date || todayIso();
   const services = await query<PublicService>(
-    "SELECT id, name, duration, price FROM services WHERE active = 1 ORDER BY price ASC, name ASC",
+    "SELECT id, name, duration, price, colour_choice FROM services WHERE active = 1 ORDER BY price ASC, name ASC",
   );
   const hours = hoursOn(salon.opening_hours, date);
   const service = services.find((s) => s.id === Number(q.service_id));
@@ -327,6 +330,7 @@ const PublicBookingSchema = z.object({
   start_time: z.string(),
   end_time: z.string(),
   total_price: z.number(),
+  hair_colour: z.string(),
 }).openapi("PublicBooking");
 
 const createPublicBooking = createRoute({
@@ -341,6 +345,7 @@ const createPublicBooking = createRoute({
       email: z.string().optional(),
       phone: z.string().optional(),
       notes: z.string().optional(),
+      hair_colour: z.string().optional().openapi({ description: "Required when the service asks for a colour" }),
     }) } } },
   },
   responses: {
@@ -358,10 +363,17 @@ app.openapi(createPublicBooking, async (c) => {
   if (!name) return c.json({ error: "Please tell us your name" }, 400);
 
   const service = await get<PublicService>(
-    "SELECT id, name, duration, price FROM services WHERE id = ? AND active = 1",
+    "SELECT id, name, duration, price, colour_choice FROM services WHERE id = ? AND active = 1",
     [body.service_id],
   );
   if (!service) return c.json({ error: "That service is not available" }, 400);
+
+  // A dye service needs one of the salon's own colours, so the owner is not left guessing.
+  const hairColour = (body.hair_colour || "").trim();
+  if (service.colour_choice === 1 && !salon.hair_colours.some((c) => c.name === hairColour)) {
+    return c.json({ error: `Choose a hair colour for the ${service.name}` }, 400);
+  }
+  const colour = service.colour_choice === 1 ? hairColour : "";
   if (!dayName(body.scheduled_date)) return c.json({ error: "Invalid date" }, 400);
   if (body.scheduled_date < todayIso()) return c.json({ error: "That day has already passed" }, 400);
 
@@ -393,9 +405,9 @@ app.openapi(createPublicBooking, async (c) => {
   const endTime = minutesToTime(start + service.duration);
   const identifier = await nextIdentifier();
   const created = await run(
-    `INSERT INTO appointments (identifier, client_id, staff_id, scheduled_date, start_time, end_time, total_price, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [identifier, clientId, member.id, body.scheduled_date, startTime, endTime, service.price, body.notes || ""],
+    `INSERT INTO appointments (identifier, client_id, staff_id, scheduled_date, start_time, end_time, total_price, notes, hair_colour)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [identifier, clientId, member.id, body.scheduled_date, startTime, endTime, service.price, body.notes || "", colour],
   );
   await run(
     "INSERT INTO appointment_services (appointment_id, service_id, price, duration) VALUES (?, ?, ?, ?)",
@@ -410,6 +422,7 @@ app.openapi(createPublicBooking, async (c) => {
       start_time: startTime,
       end_time: endTime,
       total_price: service.price,
+      hair_colour: colour,
     },
   }, 201);
 });

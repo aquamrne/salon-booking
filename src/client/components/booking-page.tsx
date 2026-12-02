@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * only knows the salon's opening hours and when each staff member is already taken.
  */
 
-type PublicService = { id: number; name: string; duration: number; price: number };
+type PublicService = { id: number; name: string; duration: number; price: number; colour_choice: number };
 type BookingInfo = {
   date: string;
   hours: { open: string; close: string } | null;
@@ -26,6 +26,7 @@ type Confirmation = {
   start_time: string;
   end_time: string;
   total_price: number;
+  hair_colour: string;
 };
 
 const money = (amount: number) => `$${amount.toFixed(2)}`;
@@ -36,6 +37,7 @@ export function BookingPage() {
   const [date, setDate] = useState(today());
   const [info, setInfo] = useState<BookingInfo | null>(null);
   const [startTime, setStartTime] = useState<string | null>(null);
+  const [colour, setColour] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -83,6 +85,7 @@ export function BookingPage() {
         name,
         email,
         phone,
+        hair_colour: colour || undefined,
       });
       setConfirmed(result.appointment);
     } catch (e) {
@@ -104,6 +107,7 @@ export function BookingPage() {
           <dl className="mt-4 space-y-1 text-sm">
             <div className="font-medium">{confirmed.service_name}</div>
             <div>{confirmed.scheduled_date} · {twelveHour(confirmed.start_time)} to {twelveHour(confirmed.end_time)}</div>
+            {confirmed.hair_colour && <div className="text-muted-foreground">Hair colour: {confirmed.hair_colour}</div>}
             <div className="text-muted-foreground">{money(confirmed.total_price)}</div>
           </dl>
           <Button
@@ -113,6 +117,7 @@ export function BookingPage() {
               setName("");
               setEmail("");
               setPhone("");
+              setColour("");
             }}
           >
             Book another appointment
@@ -123,6 +128,7 @@ export function BookingPage() {
   }
 
   const slots = info?.slots ?? [];
+  const selected = services.find((service) => service.id === serviceId);
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 p-4 sm:p-6">
@@ -142,7 +148,7 @@ export function BookingPage() {
               key={service.id}
               type="button"
               aria-pressed={serviceId === service.id}
-              onClick={() => setServiceId(service.id)}
+              onClick={() => { setServiceId(service.id); setColour(""); }}
               className={cn(
                 "min-h-11 rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 serviceId === service.id ? "border-primary bg-secondary" : "bg-card hover:bg-secondary/50",
@@ -154,6 +160,30 @@ export function BookingPage() {
           ))}
         </div>
       </section>
+
+      {selected?.colour_choice === 1 && (
+        <section aria-labelledby="step-colour">
+          <h2 id="step-colour" className="text-lg font-semibold">Pick your hair colour</h2>
+          <p className="mt-1 text-sm text-muted-foreground">The dyes we have in the salon for your {selected.name.toLowerCase()}.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {salon.hair_colours.map((dye) => (
+              <button
+                key={dye.name}
+                type="button"
+                aria-pressed={colour === dye.name}
+                onClick={() => setColour(dye.name)}
+                className={cn(
+                  "flex min-h-11 items-center gap-2 rounded-md border px-3 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  colour === dye.name ? "border-primary bg-secondary" : "bg-card hover:bg-secondary/50",
+                )}
+              >
+                <span className="h-5 w-5 shrink-0 rounded-full border border-border" style={{ backgroundColor: dye.hex }} aria-hidden="true" />
+                {dye.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="step-day">
         <h2 id="step-day" className="text-lg font-semibold">2. Pick a day</h2>
@@ -230,7 +260,11 @@ export function BookingPage() {
             className="mt-1 min-h-11 w-full rounded-md border bg-card px-3 text-sm"
           />
         </div>
-        <Button type="submit" className="min-h-11 w-full" disabled={busy || !serviceId || !startTime}>
+        <Button
+          type="submit"
+          className="min-h-11 w-full"
+          disabled={busy || !serviceId || !startTime || (selected?.colour_choice === 1 && !colour)}
+        >
           {busy ? "Booking…" : "Book appointment"}
         </Button>
       </form>
