@@ -2,6 +2,13 @@
   "name": "Awesome Salon",
   "who": "People who are as awesome as the salon.",
   "about": "Being as awesome as possible, open Sundays from 8:00 AM to 4:00 PM",
+  "hair_colours": [
+    { "name": "Jet Black", "hex": "#1c1c1c" },
+    { "name": "Dark Brown", "hex": "#4a2c1a" },
+    { "name": "Copper", "hex": "#b45309" },
+    { "name": "Honey Blonde", "hex": "#c9a227" },
+    { "name": "Silver", "hex": "#c0c6cc" }
+  ],
   "opening_hours": {
     "Monday": "08:00-22:00",
     "Tuesday": "08:00-22:00",

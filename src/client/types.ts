@@ -13,6 +13,7 @@ export interface Appointment {
   end_time: string;
   total_price: number;
   notes: string;
+  hair_colour?: string;
   is_recurring: number;
   recurrence_interval: string;
   client_name?: string;
@@ -77,6 +78,7 @@ export interface Service {
   color: string;
   category: string;
   active: number;
+  colour_choice?: number;
   created_at: string;
 }
 
