@@ -144,7 +144,7 @@ export function BookingPage() {
               aria-pressed={serviceId === service.id}
               onClick={() => setServiceId(service.id)}
               className={cn(
-                "min-h-11 rounded-md border p-3 text-left transition-colors",
+                "min-h-11 rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 serviceId === service.id ? "border-primary bg-secondary" : "bg-card hover:bg-secondary/50",
               )}
             >
@@ -187,7 +187,7 @@ export function BookingPage() {
                 aria-pressed={startTime === slot}
                 onClick={() => setStartTime(slot)}
                 className={cn(
-                  "min-h-11 rounded-md border text-sm font-medium transition-colors",
+                  "min-h-11 rounded-md border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   startTime === slot ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary/50",
                 )}
               >
